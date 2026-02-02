@@ -1,0 +1,192 @@
+<div class="bg">
+  <div class="scanlines"></div>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">CS</div>
+      <div>
+        <div class="title">ChoreSprint</div>
+        <div class="subtitle">Do chores like a game.</div>
+      </div>
+    </div>
+
+    <div class="right">
+      <div class="pill" title="Weekly totals">
+        <span class="pillLabel">This week</span>
+        <span class="pillValue">{{ weekly().points }} pts</span>
+        <span class="pillSep">·</span>
+        <span class="pillValue">{{ weekly().chores }} chores</span>
+      </div>
+
+      <button class="btn ghost" (click)="shareSprintLink('pack')" [disabled]="isActive()">Share sprint</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="panel">
+      <div class="panelHeader">
+        <div class="panelTitle">Setup</div>
+        <div class="panelHint">Arcade scoreboard vibe. Low shame. One-tap actions.</div>
+      </div>
+
+      <div class="block">
+        <label class="label">Sprint name</label>
+        <input class="input" [ngModel]="sprint().name" (ngModelChange)="setSprintName($event)" [disabled]="isActive()" />
+      </div>
+
+      <div class="row">
+        <div class="block grow">
+          <label class="label">Players</label>
+          <div class="chips">
+            @for (p of sprint().players; track p.id) {
+              <div class="chip">
+                <span>{{ p.name }}</span>
+                <button class="chipX" (click)="removePlayer(p.id)" [disabled]="isActive()" aria-label="Remove player">×</button>
+              </div>
+            }
+          </div>
+          <div class="inline">
+            <input class="input" placeholder="Add player" [ngModel]="ui().newPlayerName" (ngModelChange)="setUi('newPlayerName', $event)" [disabled]="isActive()" (keyup.enter)="addPlayer()" />
+            <button class="btn" (click)="addPlayer()" [disabled]="isActive()">Add</button>
+          </div>
+        </div>
+
+        <div class="block">
+          <label class="label">Duration</label>
+          <div class="duration">
+            <button class="btn ghost" (click)="setDurationSec(5*60)" [disabled]="isActive()">5:00</button>
+            <button class="btn ghost" (click)="setDurationSec(10*60)" [disabled]="isActive()">10:00</button>
+            <button class="btn ghost" (click)="setDurationSec(15*60)" [disabled]="isActive()">15:00</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="block">
+        <div class="row between">
+          <div>
+            <div class="label">Chores</div>
+            <div class="micro">Tap to mark done (undo allowed). Points make it playful.</div>
+          </div>
+          <div class="packBtns">
+            <button class="btn ghost" (click)="quickAddPack('kitchen')" [disabled]="isActive()">Kitchen pack</button>
+            <button class="btn ghost" (click)="quickAddPack('speed')" [disabled]="isActive()">Speed pack</button>
+            <button class="btn danger" (click)="quickAddPack('reset')">Reset</button>
+          </div>
+        </div>
+
+        <div class="inline">
+          <input class="input grow" placeholder="Add chore" [ngModel]="ui().newChoreTitle" (ngModelChange)="setUi('newChoreTitle', $event)" [disabled]="isActive()" (keyup.enter)="addChore()" />
+          <select class="select" [ngModel]="ui().newChorePoints" (ngModelChange)="setUi('newChorePoints', $event)" [disabled]="isActive()">
+            <option [ngValue]="1">1 pt</option>
+            <option [ngValue]="2">2 pts</option>
+            <option [ngValue]="3">3 pts</option>
+            <option [ngValue]="4">4 pts</option>
+            <option [ngValue]="5">5 pts</option>
+          </select>
+          <button class="btn" (click)="addChore()" [disabled]="isActive()">Add</button>
+        </div>
+      </div>
+
+      <div class="ctaRow">
+        <button class="btn big" (click)="startSprint()" [disabled]="isActive()">Start Sprint</button>
+        <button class="btn ghost" (click)="finishSprint()" [disabled]="!run() || isFinished()">End now</button>
+      </div>
+
+      <div class="note">
+        No accounts. No nagging. Just a 10-minute race.
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panelHeader">
+        <div class="panelTitle">Sprint</div>
+        <div class="panelHint">One tap per item. Undo supported.</div>
+      </div>
+
+      <div class="timerCard" [class.active]="isActive()" [class.finished]="isFinished()">
+        <div class="timerLabel">Time left</div>
+        <div class="timerValue">{{ (secondsLeft() / 60) | number:'1.0-0' }}:{{ (secondsLeft() % 60) | number:'2.0-0' }}</div>
+        <div class="timerMeta">
+          <span class="tag" *ngIf="isActive()">LIVE</span>
+          <span class="tag" *ngIf="!run()">READY</span>
+          <span class="tag" *ngIf="isFinished()">FINISHED</span>
+        </div>
+      </div>
+
+      <div class="scoreboard">
+        <div class="scoreTitle">Scoreboard</div>
+        <div class="scores">
+          @for (p of sprint().players; track p.id) {
+            <div class="score">
+              <div class="scoreName">{{ p.name }}</div>
+              <div class="scorePts">{{ pointsByPlayer()[p.id] ?? 0 }} <span class="pts">pts</span></div>
+            </div>
+          }
+        </div>
+      </div>
+
+      <div class="list">
+        @for (c of sprint().chores; track c.id) {
+          <button class="item" (click)="toggleDone(c.id)" [class.done]="c.done" [disabled]="!run()">
+            <div class="itemLeft">
+              <div class="check">{{ c.done ? '✓' : '•' }}</div>
+              <div class="itemTitle">
+                {{ c.title }}
+                <span class="by" *ngIf="c.done && c.doneBy">— {{ playerName(c.doneBy) }}</span>
+              </div>
+            </div>
+            <div class="itemRight">
+              <span class="badge">{{ c.points }}pt</span>
+              <span class="undo" *ngIf="c.done">undo</span>
+            </div>
+          </button>
+        }
+
+        <div class="empty" *ngIf="sprint().chores.length === 0">
+          Add a few chores, then hit Start.
+        </div>
+      </div>
+
+      <div class="result" *ngIf="summary() as s">
+        <div class="resultTop">
+          <div class="resultTitle">Sprint complete</div>
+          <div class="resultMeta">{{ s.choresDone }}/{{ s.totalChores }} chores · {{ totalPoints() }} pts</div>
+        </div>
+
+        <div class="timeline">
+          <div class="timelineTitle">Highlights</div>
+          <div class="timelineRow" *ngFor="let t of s.timeline">
+            <div class="tlLeft">{{ t.playerName }}</div>
+            <div class="tlMid">{{ t.choreTitle }}</div>
+            <div class="tlRight">+{{ t.points }}</div>
+          </div>
+        </div>
+
+        <div class="resultBtns">
+          <button class="btn" (click)="shareSprintLink('summary')">Share results</button>
+          <button class="btn ghost" (click)="quickAddPack('reset')">New sprint</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="modal" *ngIf="ui().pendingAssignChoreId as choreId">
+    <div class="modalCard">
+      <div class="modalTitle">Who did it?</div>
+      <div class="modalHint">Fast, playful attribution. No judgment.</div>
+
+      <div class="modalBtns">
+        @for (p of sprint().players; track p.id) {
+          <button class="btn big" (click)="assignDone(p.id)">{{ p.name }}</button>
+        }
+      </div>
+
+      <button class="btn ghost" (click)="cancelAssign()">Cancel</button>
+    </div>
+  </div>
+
+  <div class="toast" *ngIf="ui().toast">{{ ui().toast }}</div>
+
+  <div class="confetti" *ngIf="ui().showConfetti">
+    <div class="confettiPiece" *ngFor="let i of confettiPieces" [style.left.%]="(i * 7) % 100" [style.animation-delay.ms]="(i * 31) % 500"></div>
+  </div>
+</div>
